@@ -3,11 +3,6 @@ name: Build FT Path phone and watch
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'FT_LowPath_Guard_v1_0_OneUpload.zip'
-      - '.github/workflows/build-apk.yml'
-      - 'app/**'
-      - 'wear/**'
 
 jobs:
   build:
@@ -33,14 +28,30 @@ jobs:
           test -f app/src/main/assets/ft_path.js
           test -f signing/watch8-development.jks
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Android SDK packages
+      - name: Use preinstalled Android SDK
+        shell: bash
         run: |
-          command -v sdkmanager
-          sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
-          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          export ANDROID_HOME="$SDK" ANDROID_SDK_ROOT="$SDK"
+
+          if [ -f "$SDK/platforms/android-35/android.jar" ] && [ -x "$SDK/build-tools/35.0.0/aapt2" ]; then
+            echo "Android SDK already installed"
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+
+            if [ ! -x "$MANAGER" ]; then
+              MANAGER="$(find "$SDK/cmdline-tools" -name sdkmanager -type f -executable -print -quit)"
+            fi
+
+            test -x "$MANAGER"
+            (set +o pipefail; yes | "$MANAGER" --sdk_root="$SDK" --licenses)
+            "$MANAGER" --sdk_root="$SDK" --install 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
 
       - name: Test path integration
         run: node tests/ft_integration.test.js
