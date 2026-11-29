@@ -30,11 +30,24 @@ jobs:
           test -f app/src/main/assets/ft_path.js
           test -f signing/watch8-development.jks
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export ANDROID_HOME="$SDK"
+          export ANDROID_SDK_ROOT="$SDK"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          if [ -f "$SDK/platforms/android-35/android.jar" ] && [ -x "$SDK/build-tools/35.0.0/aapt2" ]; then
+            echo "Android SDK 35 already installed"
+          else
+            MANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+            test -x "$MANAGER"
+            (set +o pipefail; yes | "$MANAGER" --sdk_root="$SDK" --licenses)
+            "$MANAGER" --sdk_root="$SDK" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+          test -f "$SDK/platforms/android-35/android.jar"
+          test -x "$SDK/build-tools/35.0.0/aapt2"
 
       - name: Test path integration
         run: |
